@@ -236,10 +236,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Test basic connection to HotelRunner API
       const testUrls = [
-        `https://app.hotelrunner.com/api/v2/apps/reservations?token=${token}&hr_id=${hrId}&limit=5`,
-        `https://app.hotelrunner.com/api/v2/apps/reservations`,
         `https://app.hotelrunner.com/api/v2/apps/property?token=${token}&hr_id=${hrId}`,
         `https://app.hotelrunner.com/api/v2/apps/property`,
+        `https://app.hotelrunner.com/api/v2/apps/rooms?token=${token}&hr_id=${hrId}`,
+        `https://app.hotelrunner.com/api/v2/apps/rooms`,
+        `https://app.hotelrunner.com/api/v2/apps/reservations?token=${token}&hr_id=${hrId}&limit=3`,
       ];
 
       const results = [];
@@ -308,6 +309,108 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Fetch specific villa by Booking.com ID
+  app.get("/api/hotelrunner/villa/:bookingId", async (req, res) => {
+    try {
+      const token = process.env.HOTELRUNNER_TOKEN || "hUdslsxsVk561iGlIs_I1vH-mpAfSQJvMbWQwAmM";
+      const hrId = process.env.HOTELRUNNER_HR_ID || "594703169";
+      const bookingId = req.params.bookingId;
+
+      if (!token || !hrId) {
+        return res.status(400).json({ message: "HotelRunner credentials not configured" });
+      }
+
+      // Try different API endpoints to find the villa
+      const apiUrls = [
+        `https://app.hotelrunner.com/api/v2/apps/property?token=${token}&hr_id=${hrId}`,
+        `https://app.hotelrunner.com/api/v2/apps/rooms?token=${token}&hr_id=${hrId}`,
+        `https://app.hotelrunner.com/api/v2/apps/reservations?token=${token}&hr_id=${hrId}&limit=50`
+      ];
+
+      const results = [];
+      let foundVilla = null;
+
+      for (const url of apiUrls) {
+        try {
+          const headers: Record<string, string> = {
+            'cache-control': 'no-cache',
+            'Content-Type': 'application/json',
+            'User-Agent': 'CloudStay PMS Integration'
+          };
+
+          if (!url.includes('token=')) {
+            headers['Authorization'] = `Bearer ${token}`;
+            headers['X-HR-ID'] = hrId;
+            headers['hr_id'] = hrId;
+          }
+
+          const response = await fetch(url, {
+            method: 'GET',
+            headers
+          });
+
+          const result: any = {
+            url: url.replace(token, "***TOKEN***"),
+            status: response.status,
+            statusText: response.statusText,
+            success: response.ok
+          };
+
+          if (response.ok) {
+            try {
+              const data = await response.json();
+              result.dataCount = Array.isArray(data) ? data.length : (data.rooms?.length || Object.keys(data).length);
+              
+              // Search for the specific booking ID in various formats
+              if (data.rooms) {
+                data.rooms.forEach((room: any, index: number) => {
+                  if (room.booking_id === bookingId || 
+                      room.rate_code === bookingId ||
+                      room.external_id === bookingId ||
+                      room.property_id === bookingId ||
+                      String(room.booking_id) === bookingId) {
+                    foundVilla = { ...room, sourceEndpoint: 'rooms', index };
+                    result.foundVilla = true;
+                  }
+                });
+              }
+              
+              // Also store raw data for manual inspection
+              if (url.includes('property')) {
+                result.propertyData = data;
+              }
+
+            } catch (e) {
+              result.error = "Could not parse JSON response";
+            }
+          } else {
+            result.error = await response.text();
+          }
+
+          results.push(result);
+
+        } catch (err: any) {
+          results.push({
+            url: url.replace(token, "***TOKEN***"),
+            error: err.message,
+            success: false
+          });
+        }
+      }
+
+      res.json({
+        message: `Search for villa ID ${bookingId} completed`,
+        bookingId,
+        foundVilla: foundVilla,
+        searchedInResults: results.map(r => ({ url: r.url, success: r.success, dataCount: r.dataCount })),
+        rawResults: results
+      });
+
+    } catch (error: any) {
+      res.status(500).json({ message: "Error searching for villa: " + error.message });
+    }
+  });
+
   app.get("/api/hotelrunner/rooms", async (req, res) => {
     try {
       const token = process.env.HOTELRUNNER_TOKEN || "hUdslsxsVk561iGlIs_I1vH-mpAfSQJvMbWQwAmM";
@@ -372,12 +475,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "HotelRunner credentials not configured" });
       }
 
-      // Try to fetch rooms from HotelRunner using different authentication methods
+      // Try to fetch property and rooms from HotelRunner using different authentication methods
       const apiUrls = [
-        `https://app.hotelrunner.com/api/v2/apps/rooms?token=${token}&hr_id=${hrId}`,
-        `https://app.hotelrunner.com/api/v2/apps/rooms`,
         `https://app.hotelrunner.com/api/v2/apps/property?token=${token}&hr_id=${hrId}`,
-        `https://app.hotelrunner.com/api/v2/apps/property`
+        `https://app.hotelrunner.com/api/v2/apps/property`,
+        `https://app.hotelrunner.com/api/v2/apps/rooms?token=${token}&hr_id=${hrId}`,
+        `https://app.hotelrunner.com/api/v2/apps/rooms`
       ];
 
       let hotelRunnerData = null;
