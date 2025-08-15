@@ -128,7 +128,10 @@ export default function Integrations() {
   });
 
   const testHotelRunnerMutation = useMutation({
-    mutationFn: () => apiRequest("GET", "/api/hotelrunner/test"),
+    mutationFn: async () => {
+      const response = await apiRequest("GET", "/api/hotelrunner/test");
+      return await response.json();
+    },
     onSuccess: (data: any) => {
       console.log("HotelRunner API Test Results:", data);
       const successfulResults = data.results?.filter((r: any) => r.success) || [];

@@ -469,7 +469,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           maxGuests: room.room_capacity,
           basePrice: "100.00", // Default price, would need pricing API to get actual prices
           cleaningFee: "0.00",
-          ownerId: 1, // Use the admin user we created
+          ownerId: null, // No specific owner for imported properties
           images: JSON.stringify([]), // No images in room list API
           amenities: JSON.stringify([]), // No amenities in room list API
           isActive: room.sell_online,

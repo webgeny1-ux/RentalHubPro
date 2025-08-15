@@ -60,7 +60,10 @@ export default function Properties() {
   });
 
   const importPropertiesMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/hotelrunner/import-properties"),
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/hotelrunner/import-properties");
+      return await response.json();
+    },
     onSuccess: (data: any) => {
       console.log("Import results:", data);
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
