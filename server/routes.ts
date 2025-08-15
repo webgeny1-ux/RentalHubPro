@@ -460,23 +460,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!room.sell_online) continue;
 
         const propertyData = {
-          name: room.name,
-          address: `Property ${room.rate_code}`, // HotelRunner doesn't provide address in room data
+          name: room.name || 'Unnamed Property',
+          address: `Property ${room.rate_code || 'Unknown'}`, // HotelRunner doesn't provide address in room data
           description: room.description || '',
           type: 'room', // Default type
-          bedrooms: 1, // Default, could be enhanced with more room data
-          bathrooms: 1, // Default, could be enhanced with more room data
-          maxGuests: room.room_capacity,
+          bedrooms: Math.max(1, room.bedrooms || 1), // Ensure at least 1
+          bathrooms: Math.max(1, room.bathrooms || 1), // Ensure at least 1
+          maxGuests: Math.max(1, room.room_capacity || 2), // Ensure at least 1 guest
           basePrice: "100.00", // Default price, would need pricing API to get actual prices
           cleaningFee: "0.00",
           ownerId: null, // No specific owner for imported properties
           images: JSON.stringify([]), // No images in room list API
           amenities: JSON.stringify([]), // No amenities in room list API
-          isActive: room.sell_online,
+          isActive: room.sell_online || true,
           // Store HotelRunner specific data
-          bookingComId: room.channel_codes.includes('bookingcom') ? room.rate_code : null,
-          vrboId: room.channel_codes.includes('vrbo') ? room.rate_code : null,
-          airbnbId: room.channel_codes.includes('airbnb') ? room.rate_code : null,
+          bookingComId: (room.channel_codes && room.channel_codes.includes('bookingcom')) ? room.rate_code : null,
+          vrboId: (room.channel_codes && room.channel_codes.includes('vrbo')) ? room.rate_code : null,
+          airbnbId: (room.channel_codes && room.channel_codes.includes('airbnb')) ? room.rate_code : null,
         };
 
         // Check if property already exists by looking for HotelRunner rate_code in external IDs
