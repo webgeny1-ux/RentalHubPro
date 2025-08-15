@@ -13,7 +13,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertPropertySchema } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Home, Users, Bed, Bath } from "lucide-react";
+import { Plus, Home, Users, Bed, Bath, Download } from "lucide-react";
 import type { Property } from "@shared/schema";
 
 export default function Properties() {
@@ -54,6 +54,28 @@ export default function Properties() {
       toast({
         title: "Error creating property",
         description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const importPropertiesMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/hotelrunner/import-properties"),
+    onSuccess: (data: any) => {
+      console.log("Import results:", data);
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      const imported = data.properties?.filter((p: any) => p.imported)?.length || 0;
+      const existing = data.properties?.filter((p: any) => !p.imported)?.length || 0;
+      toast({ 
+        title: `📥 Import Complete!`,
+        description: `Imported ${imported} new properties from Booking.com${existing > 0 ? `, ${existing} already existed` : ''}`
+      });
+    },
+    onError: (error: any) => {
+      console.error("Import error:", error);
+      toast({
+        title: "❌ Import Failed",
+        description: error.message || "Failed to import from Booking.com",
         variant: "destructive",
       });
     },
@@ -101,14 +123,33 @@ export default function Properties() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">Properties</h1>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Property
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-2xl">
+        <div className="flex space-x-2">
+          <Button
+            onClick={() => importPropertiesMutation.mutate()}
+            variant="outline"
+            disabled={importPropertiesMutation.isPending}
+            className="bg-blue-50 hover:bg-blue-100 border-blue-200"
+          >
+            {importPropertiesMutation.isPending ? (
+              <>
+                <Download className="h-4 w-4 mr-2 animate-pulse" />
+                Importing...
+              </>
+            ) : (
+              <>
+                <Download className="h-4 w-4 mr-2" />
+                Import from Booking.com
+              </>
+            )}
+          </Button>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Property
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Add New Property</DialogTitle>
             </DialogHeader>
@@ -265,6 +306,7 @@ export default function Properties() {
             </Form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

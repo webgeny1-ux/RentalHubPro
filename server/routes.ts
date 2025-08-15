@@ -365,14 +365,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/hotelrunner/import-properties", async (req, res) => {
     try {
-      if (!process.env.HOTELRUNNER_TOKEN || !process.env.HOTELRUNNER_HR_ID) {
+      const token = process.env.HOTELRUNNER_TOKEN || "hUdslsxsVk561iGlIs_I1vH-mpAfSQJvMbWQwAmM";
+      const hrId = process.env.HOTELRUNNER_HR_ID || "594703169";
+
+      if (!token || !hrId) {
         return res.status(400).json({ message: "HotelRunner credentials not configured" });
       }
 
       // Try to fetch rooms from HotelRunner using different authentication methods
       const apiUrls = [
-        `https://app.hotelrunner.com/api/v2/apps/rooms?token=${process.env.HOTELRUNNER_TOKEN}&hr_id=${process.env.HOTELRUNNER_HR_ID}`,
+        `https://app.hotelrunner.com/api/v2/apps/rooms?token=${token}&hr_id=${hrId}`,
         `https://app.hotelrunner.com/api/v2/apps/rooms`,
+        `https://app.hotelrunner.com/api/v2/apps/property?token=${token}&hr_id=${hrId}`,
+        `https://app.hotelrunner.com/api/v2/apps/property`
       ];
 
       let hotelRunnerData = null;
@@ -386,8 +391,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
 
           if (!url.includes('token=')) {
-            headers['Authorization'] = `Bearer ${process.env.HOTELRUNNER_TOKEN}`;
-            headers['X-HR-ID'] = process.env.HOTELRUNNER_HR_ID;
+            headers['Authorization'] = `Bearer ${token}`;
+            headers['X-HR-ID'] = hrId;
+            headers['hr_id'] = hrId;
           }
 
           const response = await fetch(url, {
