@@ -14,7 +14,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertOtaIntegrationSchema } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, RefreshCw, Settings, CheckCircle, AlertTriangle, Clock, Home, Bed, Globe, MessageSquare, Download, Building2, Eye } from "lucide-react";
+import { Plus, RefreshCw, Settings, CheckCircle, AlertTriangle, Clock, Home, Bed, Globe, MessageSquare, Download, Building2, Eye, TestTube } from "lucide-react";
 import { format } from "date-fns";
 import type { OtaIntegration, Property } from "@shared/schema";
 
@@ -127,6 +127,34 @@ export default function Integrations() {
     },
   });
 
+  const testHotelRunnerMutation = useMutation({
+    mutationFn: () => apiRequest("GET", "/api/hotelrunner/test"),
+    onSuccess: (data: any) => {
+      console.log("HotelRunner API Test Results:", data);
+      const successfulResults = data.results?.filter((r: any) => r.success) || [];
+      const title = successfulResults.length > 0 
+        ? `✅ HotelRunner API Connected Successfully!` 
+        : "⚠️ HotelRunner API Connection Issues";
+      const description = successfulResults.length > 0
+        ? `Connected successfully. Found ${successfulResults.length} working endpoint(s).`
+        : "Connection failed. Check credentials or network connectivity.";
+      
+      toast({ 
+        title,
+        description,
+        variant: successfulResults.length > 0 ? "default" : "destructive"
+      });
+    },
+    onError: (error: any) => {
+      console.error("HotelRunner API Test Error:", error);
+      toast({
+        title: "❌ HotelRunner API Test Failed",
+        description: error.message || "Unable to test API connection",
+        variant: "destructive",
+      });
+    },
+  });
+
   const { data: hotelRunnerRooms = [], isLoading: isLoadingRooms } = useQuery({
     queryKey: ["/api/hotelrunner/rooms"],
     enabled: showHotelRunnerRooms,
@@ -222,6 +250,19 @@ export default function Integrations() {
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">Platform Integrations</h1>
         <div className="flex space-x-2">
+          <Button
+            onClick={() => testHotelRunnerMutation.mutate()}
+            variant="outline"
+            disabled={testHotelRunnerMutation.isPending}
+            className="bg-blue-50 hover:bg-blue-100 border-blue-200"
+          >
+            {testHotelRunnerMutation.isPending ? (
+              <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <TestTube className="h-4 w-4 mr-2" />
+            )}
+            Test Booking.com API
+          </Button>
           <Button
             onClick={() => {
               // Sync all active integrations

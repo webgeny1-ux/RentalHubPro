@@ -229,15 +229,97 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // HotelRunner integration routes
+  app.get("/api/hotelrunner/test", async (req, res) => {
+    try {
+      const token = process.env.HOTELRUNNER_TOKEN || "hUdslsxsVk561iGlIs_I1vH-mpAfSQJvMbWQwAmM";
+      const hrId = process.env.HOTELRUNNER_HR_ID || "594703169";
+
+      // Test basic connection to HotelRunner API
+      const testUrls = [
+        `https://app.hotelrunner.com/api/v2/apps/reservations?token=${token}&hr_id=${hrId}&limit=5`,
+        `https://app.hotelrunner.com/api/v2/apps/reservations`,
+        `https://app.hotelrunner.com/api/v2/apps/property?token=${token}&hr_id=${hrId}`,
+        `https://app.hotelrunner.com/api/v2/apps/property`,
+      ];
+
+      const results = [];
+      
+      for (const url of testUrls) {
+        try {
+          const headers: Record<string, string> = {
+            'cache-control': 'no-cache',
+            'Content-Type': 'application/json',
+            'User-Agent': 'CloudStay PMS Integration'
+          };
+
+          if (!url.includes('token=')) {
+            headers['Authorization'] = `Bearer ${token}`;
+            headers['X-HR-ID'] = hrId;
+            headers['hr_id'] = hrId;
+          }
+
+          const response = await fetch(url, {
+            method: 'GET',
+            headers
+          });
+
+          const result: any = {
+            url: url.replace(token, "***TOKEN***"),
+            status: response.status,
+            statusText: response.statusText,
+            success: response.ok
+          };
+
+          if (response.ok) {
+            try {
+              const data = await response.json();
+              result.data = data;
+              result.dataCount = Array.isArray(data) ? data.length : Object.keys(data).length;
+            } catch (e) {
+              result.error = "Could not parse JSON response";
+            }
+          } else {
+            result.error = await response.text();
+          }
+
+          results.push(result);
+          
+          // If we got a successful response, break early
+          if (response.ok) break;
+
+        } catch (err: any) {
+          results.push({
+            url: url.replace(token, "***TOKEN***"),
+            error: err.message,
+            success: false
+          });
+        }
+      }
+
+      res.json({
+        message: "HotelRunner API connection test completed",
+        token: "***TOKEN*** (length: " + token.length + ")",
+        hrId: hrId,
+        results
+      });
+
+    } catch (error: any) {
+      res.status(500).json({ message: "Error testing HotelRunner connection: " + error.message });
+    }
+  });
+
   app.get("/api/hotelrunner/rooms", async (req, res) => {
     try {
-      if (!process.env.HOTELRUNNER_TOKEN || !process.env.HOTELRUNNER_HR_ID) {
+      const token = process.env.HOTELRUNNER_TOKEN || "hUdslsxsVk561iGlIs_I1vH-mpAfSQJvMbWQwAmM";
+      const hrId = process.env.HOTELRUNNER_HR_ID || "594703169";
+
+      if (!token || !hrId) {
         return res.status(400).json({ message: "HotelRunner credentials not configured" });
       }
 
       // Try different API call formats
       const apiUrls = [
-        `https://app.hotelrunner.com/api/v2/apps/rooms?token=${process.env.HOTELRUNNER_TOKEN}&hr_id=${process.env.HOTELRUNNER_HR_ID}`,
+        `https://app.hotelrunner.com/api/v2/apps/rooms?token=${token}&hr_id=${hrId}`,
         `https://app.hotelrunner.com/api/v2/apps/rooms`,
       ];
 
@@ -254,8 +336,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             // URL with token parameter (original approach)
           } else {
             // Try with Authorization header instead
-            headers['Authorization'] = `Bearer ${process.env.HOTELRUNNER_TOKEN}`;
-            headers['X-HR-ID'] = process.env.HOTELRUNNER_HR_ID;
+            headers['Authorization'] = `Bearer ${token}`;
+            headers['X-HR-ID'] = hrId;
           }
 
           const response = await fetch(url, {
